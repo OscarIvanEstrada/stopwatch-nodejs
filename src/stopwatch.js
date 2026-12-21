@@ -1,80 +1,104 @@
 'use strict';
 
-const { hrtime } = process;
+const { hrtime } = require('process');
 
+const IDLE = 'idle';
+const RUNNING = 'running';
+const PAUSED = 'paused';
+
+/**
+ * Simple stopwatch with millisecond precision.
+ * Time lives in memory only; no persistence.
+ */
 class Stopwatch {
   constructor() {
-    this.state = 'idle'; // idle | running | paused
-    this.accumulatedMs = 0;
-    this.startTimeNs = null;
+    this._state = IDLE;
+    this._elapsedMs = 0;
+    this._startTime = null;
   }
 
+  /**
+   * Start counting from zero. Throws if already running.
+   */
   start() {
-    if (this.state === 'running') {
-      throw new Error('El cronómetro ya está en marcha.');
+    if (this._state === RUNNING) {
+      throw new Error('El cronómetro ya está en marcha');
     }
-    if (this.state === 'idle') {
-      this.accumulatedMs = 0;
-    }
-    this.startTimeNs = hrtime.bigint();
-    this.state = 'running';
+    this._state = RUNNING;
+    this._startTime = hrtime.bigint();
   }
 
+  /**
+   * Pause counting. Throws if not running.
+   */
   pause() {
-    if (this.state !== 'running') {
-      throw new Error('No se puede pausar un cronómetro que no está en marcha.');
+    if (this._state !== RUNNING) {
+      throw new Error('El cronómetro no está en marcha');
     }
-    const nowNs = hrtime.bigint();
-    const segmentMs = Number(nowNs - this.startTimeNs) / 1_000_000;
-    this.accumulatedMs += segmentMs;
-    this.startTimeNs = null;
-    this.state = 'paused';
+    const now = hrtime.bigint();
+    this._elapsedMs += Number(now - this._startTime) / 1_000_000;
+    this._startTime = null;
+    this._state = PAUSED;
   }
 
+  /**
+   * Resume from paused value. Throws if not paused.
+   */
   resume() {
-    if (this.state !== 'paused') {
-      throw new Error('No se puede reanudar un cronómetro que no está pausado.');
+    if (this._state !== PAUSED) {
+      throw new Error('El cronómetro no está pausado');
     }
-    this.startTimeNs = hrtime.bigint();
-    this.state = 'running';
+    this._state = RUNNING;
+    this._startTime = hrtime.bigint();
   }
 
+  /**
+   * Reset to zero and stop.
+   */
   reset() {
-    this.state = 'idle';
-    this.accumulatedMs = 0;
-    this.startTimeNs = null;
+    this._state = IDLE;
+    this._elapsedMs = 0;
+    this._startTime = null;
   }
 
-  show() {
-    let elapsedMs = this.accumulatedMs;
-    if (this.state === 'running') {
-      const nowNs = hrtime.bigint();
-      elapsedMs += Number(nowNs - this.startTimeNs) / 1_000_000;
-    }
-    return formatTime(elapsedMs);
-  }
-
+  /**
+   * Return current state name: 'idle' | 'running' | 'paused'.
+   */
   stateName() {
-    return this.state;
+    return this._state;
   }
 
+  /**
+   * Return elapsed time in milliseconds.
+   */
   elapsedMs() {
-    let elapsedMs = this.accumulatedMs;
-    if (this.state === 'running') {
-      const nowNs = hrtime.bigint();
-      elapsedMs += Number(nowNs - this.startTimeNs) / 1_000_000;
+    if (this._state === RUNNING) {
+      const now = hrtime.bigint();
+      return this._elapsedMs + Number(now - this._startTime) / 1_000_000;
     }
-    return elapsedMs;
+    return this._elapsedMs;
   }
-}
 
-function formatTime(ms) {
-  const totalSeconds = Math.floor(ms / 1000);
-  const h = Math.floor(totalSeconds / 3600);
-  const m = Math.floor((totalSeconds % 3600) / 60);
-  const s = totalSeconds % 60;
-  const cs = Math.floor((ms % 1000) / 10);
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
+  /**
+   * Format elapsed time as HH:MM:SS.cc (centiseconds).
+   */
+  show() {
+    const ms = Math.floor(this.elapsedMs());
+    const totalSeconds = Math.floor(ms / 1000);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const centis = Math.floor((ms % 1000) / 10);
+    return (
+      String(hours).padStart(2, '0') +
+      ':' +
+      String(minutes).padStart(2, '0') +
+      ':' +
+      String(seconds).padStart(2, '0') +
+      '.' +
+      String(centis).padStart(2, '0')
+    );
+  }
 }
 
 module.exports = { Stopwatch };
