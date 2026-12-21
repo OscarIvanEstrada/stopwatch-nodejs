@@ -1,0 +1,11 @@
+{
+  "name": "stopwatch",
+  "version": "1.0.0",
+  "description": "Aplicación sencilla de cronómetro en Node.js",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test"
+  },
+  "type": "commonjs"
+}
